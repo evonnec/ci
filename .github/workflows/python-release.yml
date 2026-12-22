@@ -1,0 +1,101 @@
+name: Python release
+
+# Reusable workflow: check a version tag, build once, smoke-test the wheel and
+# create the GitHub Release. Callers run python-ci.yml first (see
+# templates/release.yml) and keep the PyPI publish job themselves, because a
+# PyPI trusted publisher is matched to the calling workflow.
+
+on:
+  workflow_call:
+    inputs:
+      tag:
+        description: The version tag to release, e.g. v1.2.3.
+        type: string
+        required: true
+      working-directory:
+        description: Directory holding pyproject.toml and uv.lock.
+        type: string
+        default: "."
+      smoke-command:
+        description: Shell run from $RUNNER_TEMP once the wheel is installed; its bin directory is $SMOKE_BIN.
+        type: string
+        default: ""
+      dry-run:
+        description: Check out the triggering commit, run every check and build, but create no release.
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+env:
+  UV_VERSION: "0.14.0" # uv-version
+
+jobs:
+  release:
+    name: Release
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: write
+    defaults:
+      run:
+        shell: bash
+        working-directory: ${{ inputs.working-directory }}
+    env:
+      TAG: ${{ inputs.tag }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.dry-run && github.sha || format('refs/tags/{0}', inputs.tag) }}
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: ${{ env.UV_VERSION }}
+          working-directory: ${{ inputs.working-directory }}
+          # release artifacts are built without a restored cache
+          enable-cache: false
+      - name: Check the tag format
+        run: |
+          # vX.Y.Z with an optional PEP 440 suffix (rc1, a1, b2, .post1, .dev1), no leading zeros
+          re='^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)((a|b|rc)(0|[1-9][0-9]*)|\.post(0|[1-9][0-9]*)|\.dev(0|[1-9][0-9]*))?$'
+          if [[ ! "$TAG" =~ $re ]]; then
+            echo "::error::Tag $TAG is not a version tag (expected vX.Y.Z or vX.Y.ZrcN; write 1.2.3-rc.1 as 1.2.3rc1)"
+            exit 1
+          fi
+      - name: Check the tag matches the project version
+        run: |
+          version="$(uv version --short)"
+          if [ "$TAG" != "v$version" ]; then
+            echo "::error::Tag $TAG does not match version $version in pyproject.toml"
+            exit 1
+          fi
+      - run: uv build --no-sources
+      - name: Install the wheel in a clean venv and smoke-test it
+        env:
+          SMOKE_COMMAND: ${{ inputs.smoke-command }}
+        run: |
+          uv venv "$RUNNER_TEMP/smoke"
+          uv pip install --python "$RUNNER_TEMP/smoke" dist/*.whl
+          export SMOKE_BIN="$RUNNER_TEMP/smoke/bin"
+          cd "$RUNNER_TEMP"
+          if [ -n "$SMOKE_COMMAND" ]; then
+            bash -euo pipefail -c "$SMOKE_COMMAND"
+          fi
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-dist
+          path: ${{ inputs.working-directory }}/dist/
+          if-no-files-found: error
+      - name: Create the GitHub Release
+        if: ${{ !inputs.dry-run }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          flags=()
+          # anything but vX.Y.Z or vX.Y.Z.postN (e.g. v1.0.0rc1) is a pre-release
+          if [[ ! "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(\.post[0-9]+)?$ ]]; then
+            flags+=(--prerelease)
+          fi
+          gh release create "$TAG" dist/* --repo "$GITHUB_REPOSITORY" --title "$TAG" \
+            --generate-notes --verify-tag "${flags[@]}"

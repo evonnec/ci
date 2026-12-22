@@ -1,0 +1,278 @@
+name: Python CI
+
+# Reusable workflow: lock check, lint, format, type check, test and build for a
+# uv project. Callers copy templates/ci.yml. Job names are stable, so a ruleset
+# can require the single check "ci / ci-ok" (caller job id / job name below).
+
+on:
+  workflow_call:
+    inputs:
+      working-directory:
+        description: Directory holding pyproject.toml and uv.lock.
+        type: string
+        default: "."
+      ref:
+        description: Git ref to check out. Empty means the commit that triggered the run.
+        type: string
+        default: ""
+      python-versions:
+        description: JSON list of Python versions to test, e.g. '["3.14", "3.15"]'. Empty means .python-version.
+        type: string
+        default: ""
+      test-os:
+        description: JSON list of runner images for the test job.
+        type: string
+        default: '["ubuntu-latest"]'
+      pytest-args:
+        description: Extra pytest arguments, e.g. --cov=my_package.
+        type: string
+        default: ""
+      coverage-fail-under:
+        description: Fail below this coverage percent. Empty means no gate. Needs pytest-cov and a --cov source in pytest-args or pyproject addopts.
+        type: string
+        default: ""
+      typecheck-command:
+        description: Type check command. The default reads [tool.mypy] files from pyproject.toml.
+        type: string
+        default: uv run --no-sync mypy
+      package:
+        description: Build the sdist and wheel, then install the wheel in a clean venv.
+        type: boolean
+        default: true
+      smoke-command:
+        description: Shell run from $RUNNER_TEMP once the wheel is installed; its bin directory is $SMOKE_BIN.
+        type: string
+        default: ""
+      extra-command:
+        description: Shell run once on ubuntu-latest after uv sync, e.g. an end-to-end demo.
+        type: string
+        default: ""
+      timeout-minutes:
+        description: Timeout for each job.
+        type: number
+        default: 15
+
+permissions:
+  contents: read
+
+env:
+  UV_VERSION: "0.14.0" # uv-version
+
+jobs:
+  lock:
+    name: Lock
+    runs-on: ubuntu-latest
+    timeout-minutes: ${{ inputs.timeout-minutes }}
+    defaults:
+      run:
+        shell: bash
+        working-directory: ${{ inputs.working-directory }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.ref }}
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: ${{ env.UV_VERSION }}
+          working-directory: ${{ inputs.working-directory }}
+          enable-cache: false
+      - name: Check uv.lock matches pyproject.toml
+        run: uv lock --check
+
+  lint:
+    name: Lint
+    runs-on: ubuntu-latest
+    timeout-minutes: ${{ inputs.timeout-minutes }}
+    defaults:
+      run:
+        shell: bash
+        working-directory: ${{ inputs.working-directory }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.ref }}
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: ${{ env.UV_VERSION }}
+          working-directory: ${{ inputs.working-directory }}
+          enable-cache: true
+          cache-python: true
+      - run: uv sync --locked --all-groups
+      - run: uv run --no-sync ruff check --output-format=github .
+
+  format:
+    name: Format
+    runs-on: ubuntu-latest
+    timeout-minutes: ${{ inputs.timeout-minutes }}
+    defaults:
+      run:
+        shell: bash
+        working-directory: ${{ inputs.working-directory }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.ref }}
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: ${{ env.UV_VERSION }}
+          working-directory: ${{ inputs.working-directory }}
+          enable-cache: true
+          cache-python: true
+      - run: uv sync --locked --all-groups
+      - run: uv run --no-sync ruff format --check --diff .
+
+  typecheck:
+    name: Type check
+    runs-on: ubuntu-latest
+    timeout-minutes: ${{ inputs.timeout-minutes }}
+    defaults:
+      run:
+        shell: bash
+        working-directory: ${{ inputs.working-directory }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.ref }}
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: ${{ env.UV_VERSION }}
+          working-directory: ${{ inputs.working-directory }}
+          enable-cache: true
+          cache-python: true
+      - run: uv sync --locked --all-groups
+      - name: Type check
+        env:
+          TYPECHECK_COMMAND: ${{ inputs.typecheck-command }}
+        run: bash -euo pipefail -c "$TYPECHECK_COMMAND"
+
+  test:
+    name: Test (${{ matrix.os }}, ${{ matrix.python }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: ${{ inputs.timeout-minutes }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: ${{ fromJSON(inputs.test-os) }}
+        # "project" means the version in .python-version.
+        python: ${{ fromJSON(inputs.python-versions || '["project"]') }}
+    defaults:
+      run:
+        shell: bash
+        working-directory: ${{ inputs.working-directory }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.ref }}
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: ${{ env.UV_VERSION }}
+          working-directory: ${{ inputs.working-directory }}
+          python-version: ${{ matrix.python != 'project' && matrix.python || '' }}
+          enable-cache: true
+          cache-python: true
+      - run: uv sync --locked --all-groups
+      - name: Run pytest
+        env:
+          PYTEST_ARGS: ${{ inputs.pytest-args }}
+          COVERAGE_FAIL_UNDER: ${{ inputs.coverage-fail-under }}
+        run: |
+          coverage_args=""
+          if [ -n "$COVERAGE_FAIL_UNDER" ]; then
+            coverage_args="--cov-report=term-missing --cov-report=xml --cov-fail-under=$COVERAGE_FAIL_UNDER"
+          fi
+          # word splitting is intended: both variables hold argument lists
+          # shellcheck disable=SC2086
+          uv run --no-sync pytest $PYTEST_ARGS $coverage_args
+      - if: inputs.coverage-fail-under != ''
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: coverage-${{ matrix.os }}-${{ matrix.python }}
+          path: ${{ inputs.working-directory }}/coverage.xml
+          if-no-files-found: error
+
+  extra:
+    name: Extra checks
+    if: inputs.extra-command != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: ${{ inputs.timeout-minutes }}
+    defaults:
+      run:
+        shell: bash
+        working-directory: ${{ inputs.working-directory }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.ref }}
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: ${{ env.UV_VERSION }}
+          working-directory: ${{ inputs.working-directory }}
+          enable-cache: true
+          cache-python: true
+      - run: uv sync --locked --all-groups
+      - name: Extra checks
+        env:
+          EXTRA_COMMAND: ${{ inputs.extra-command }}
+        run: bash -euo pipefail -c "$EXTRA_COMMAND"
+
+  build:
+    name: Build
+    if: inputs.package
+    runs-on: ubuntu-latest
+    timeout-minutes: ${{ inputs.timeout-minutes }}
+    defaults:
+      run:
+        shell: bash
+        working-directory: ${{ inputs.working-directory }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.ref }}
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: ${{ env.UV_VERSION }}
+          working-directory: ${{ inputs.working-directory }}
+          enable-cache: true
+          cache-python: true
+      - run: uv build --no-sources
+      - name: Install the wheel in a clean venv and smoke-test it
+        env:
+          SMOKE_COMMAND: ${{ inputs.smoke-command }}
+        run: |
+          uv venv "$RUNNER_TEMP/smoke"
+          uv pip install --python "$RUNNER_TEMP/smoke" dist/*.whl
+          export SMOKE_BIN="$RUNNER_TEMP/smoke/bin"
+          # run from another directory so the source tree can't shadow the installed package
+          cd "$RUNNER_TEMP"
+          if [ -n "$SMOKE_COMMAND" ]; then
+            bash -euo pipefail -c "$SMOKE_COMMAND"
+          fi
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: dist
+          path: ${{ inputs.working-directory }}/dist/
+          if-no-files-found: error
+
+  ci-ok:
+    # The one check a ruleset requires. Skipped optional jobs (extra, build)
+    # are fine; a failed or cancelled job is not.
+    name: ci-ok
+    if: always()
+    needs: [lock, lint, format, typecheck, test, extra, build]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Fail unless every job succeeded or was skipped on purpose
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+        run: |
+          echo "$NEEDS" | jq -r 'to_entries[] | "\(.key): \(.value.result)"'
+          bad=$(echo "$NEEDS" | jq '[to_entries[] | select(.value.result == "failure" or .value.result == "cancelled")] | length')
+          test "$bad" -eq 0

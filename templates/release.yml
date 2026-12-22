@@ -1,0 +1,56 @@
+name: Release
+
+# Push a tag that matches the version in pyproject.toml (e.g. v0.2.0) to run CI
+# on that commit, build the package and attach it to a GitHub Release. Publishing
+# to PyPI is off until the repository variable PUBLISH_TO_PYPI is "true" and a
+# trusted publisher for this workflow and the "pypi" environment exists on PyPI.
+
+on:
+  push:
+    tags: ["v[0-9]+.[0-9]+.[0-9]+*"]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing tag to release (e.g. v1.2.3)
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ inputs.tag || github.ref_name }}
+  cancel-in-progress: false
+
+jobs:
+  ci:
+    uses: evonnec/ci/.github/workflows/python-ci.yml@v1
+    with:
+      ref: refs/tags/${{ inputs.tag || github.ref_name }}
+      # keep the same inputs as ci.yml
+
+  release:
+    needs: ci
+    permissions:
+      contents: write
+    uses: evonnec/ci/.github/workflows/python-release.yml@v1
+    with:
+      tag: ${{ inputs.tag || github.ref_name }}
+      # smoke-command: same as ci.yml
+
+  publish-pypi:
+    needs: release
+    if: vars.PUBLISH_TO_PYPI == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment:
+      name: pypi
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release-dist
+          path: dist/
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      - run: uv publish --trusted-publishing always dist/*

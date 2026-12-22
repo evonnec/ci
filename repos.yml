@@ -1,0 +1,54 @@
+# Repos managed by scripts/repo_settings.py.
+#
+# Most settings come from each repo's default branch (see the script's
+# docstring). Per-repo keys, all optional:
+#   required_checks: replaces the derived list of required checks
+#   extra_required_checks: added to "ci / ci-ok" once the repo is migrated,
+#     for jobs a repo runs itself (services, Terraform, Docker)
+#   protect_tags: tag patterns only an admin may move or delete
+#   renovate_preset: true if Renovate covers security updates without the preset
+#   branch_ruleset: false to skip the main-branch ruleset (repos edited in the browser)
+#
+# Rulesets apply to public repos only: on the current plan, private repos
+# can't have them.
+
+owner: evonnec
+
+# Rulesets from before this repo existed. Each is deleted from a repo once the
+# repo is migrated, because it requires job names the shared workflow doesn't use.
+legacy_rulesets:
+  - Protect main
+  - "main: require CI OK"
+
+repos:
+  # this repo and the account-wide ones
+  ci:
+    required_checks: [self-test-ok]
+    protect_tags: ["refs/tags/v*"]
+  .github: {branch_ruleset: false}
+  evonnec: {branch_ruleset: false}
+
+  # Python libraries and CLIs
+  applicant_employee_match: {}
+  balance-the-loan-books: {}
+  book-analyzer: {}
+  child_mortality: {}
+  drug_effects_for_conditions: {}
+  drug_formulary_tiers: {}
+  ethereum_transfers: {}
+  interactions: {}
+  rideshare_data_pipeline: {}
+  schools_tool: {}
+  snowflake_aws_pipeline: {}
+  twitter_timeline_data_pipeline: {}
+
+  # apps and prototypes (private)
+  accelerant-de-assignment: {}
+  airbnb-onsite-prep: {}
+  app-data-products: {}
+  app-entity-resolution: {}
+
+  # keep their own CI; preset and settings only
+  InsightDevOps: {}
+  intel-data-mgmt-for-rt-models: {}
+  terra_data: {}

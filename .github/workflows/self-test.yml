@@ -1,0 +1,84 @@
+name: Self-test
+
+# Runs the reusable workflows and the setup action from this commit against
+# tests/fixture-pkg. Must pass before a v1 tag is moved.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  workflow-lint:
+    name: Workflow lint
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./actions/setup
+        with:
+          sync: "false"
+      - name: actionlint
+        run: uvx --from actionlint-py==1.7.12.25 actionlint -color
+      - name: zizmor
+        run: uvx zizmor==1.33.1 --offline --min-severity medium .github/workflows templates actions
+
+  ci:
+    uses: ./.github/workflows/python-ci.yml
+    with:
+      working-directory: tests/fixture-pkg
+      python-versions: '["3.14", "3.15"]'
+      test-os: '["ubuntu-latest", "macos-latest", "windows-latest"]'
+      pytest-args: --cov=fixture_pkg
+      coverage-fail-under: "100"
+      smoke-command: test "$("$SMOKE_BIN/fixture-pkg" 2 3)" = 5
+      extra-command: uv run --no-sync fixture-pkg 1 1
+
+  release-dry-run:
+    needs: ci
+    permissions:
+      contents: write
+    uses: ./.github/workflows/python-release.yml
+    with:
+      tag: v0.1.0
+      working-directory: tests/fixture-pkg
+      smoke-command: test "$("$SMOKE_BIN/fixture-pkg" 2 3)" = 5
+      dry-run: true
+
+  setup-action:
+    name: Setup action
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./actions/setup
+        with:
+          working-directory: tests/fixture-pkg
+      - working-directory: tests/fixture-pkg
+        run: test "$(uv run --no-sync fixture-pkg 4 5)" = 9
+
+  self-test-ok:
+    name: self-test-ok
+    if: always()
+    needs: [workflow-lint, ci, release-dry-run, setup-action]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Fail unless every job succeeded
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+        run: |
+          echo "$NEEDS" | jq -r 'to_entries[] | "\(.key): \(.value.result)"'
+          test "$(echo "$NEEDS" | jq '[to_entries[] | select(.value.result != "success")] | length')" -eq 0

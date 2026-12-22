@@ -1,0 +1,33 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "description": "Shared Renovate preset for evonnec repos. Use it with {\"extends\": [\"github>evonnec/ci//renovate/default\"]}.",
+  "extends": [
+    "config:recommended",
+    "group:allNonMajor",
+    "schedule:monthly",
+    "helpers:pinGitHubActionDigests"
+  ],
+  "osvVulnerabilityAlerts": true,
+  "vulnerabilityAlerts": {
+    "schedule": ["at any time"]
+  },
+  "packageRules": [
+    {
+      "description": "Callers follow the moving v1 tag of evonnec/ci; only a new major version needs a PR",
+      "matchDepNames": ["evonnec/ci"],
+      "pinDigests": false
+    },
+    {
+      "description": "Python upgrades get their own PR: pandas segfaulted on 3.15 in snowflake_aws_pipeline#43",
+      "matchDepNames": ["python"],
+      "groupName": "python",
+      "labels": ["python-upgrade"]
+    },
+    {
+      "description": "Stay on stable nginx (even minor versions), not mainline",
+      "matchDatasources": ["docker"],
+      "matchDepNames": ["nginx"],
+      "allowedVersions": "/^\\d+\\.\\d*[02468](\\.\\d+)?$/"
+    }
+  ]
+}

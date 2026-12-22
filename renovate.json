@@ -1,0 +1,14 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "extends": ["github>evonnec/ci//renovate/default"],
+  "customManagers": [
+    {
+      "description": "The uv version pinned in the reusable workflows and the setup action",
+      "customType": "regex",
+      "managerFilePatterns": ["/^\\.github/workflows/.+\\.ya?ml$/", "/^actions/.+/action\\.ya?ml$/"],
+      "matchStrings": ["\"(?<currentValue>\\d+\\.\\d+\\.\\d+)\" # uv-version"],
+      "datasourceTemplate": "github-releases",
+      "depNameTemplate": "astral-sh/uv"
+    }
+  ]
+}

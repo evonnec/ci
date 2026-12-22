@@ -1,0 +1,33 @@
+[project]
+name = "fixture-pkg"
+version = "0.1.0"
+description = "Tiny package the evonnec/ci self-test runs the reusable workflows against"
+requires-python = ">=3.14"
+dependencies = []
+
+[project.scripts]
+fixture-pkg = "fixture_pkg.cli:main"
+
+[build-system]
+requires = ["uv_build>=0.14.0,<0.15.0"]
+build-backend = "uv_build"
+
+[dependency-groups]
+dev = [
+    "mypy>=2.4",
+    "pytest>=9.1",
+    "pytest-cov>=7.0",
+    "ruff>=0.17",
+]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B"]
+
+[tool.mypy]
+files = ["src", "tests"]
+strict = true
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = ["--strict-markers"]
+filterwarnings = ["error"]
