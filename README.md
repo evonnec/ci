@@ -8,7 +8,7 @@ Shared CI, Renovate config and repository settings for the evonnec repos. A bump
 | [`.github/workflows/python-release.yml`](.github/workflows/python-release.yml) | Reusable release: tag checks, build, smoke test, GitHub Release |
 | [`actions/setup`](actions/setup/action.yml) | Composite action for a repo's own jobs: install uv, cache, `uv sync --locked` |
 | [`renovate/default.json`](renovate/default.json) | Shared Renovate preset |
-| [`scripts/repo_settings.py`](scripts/repo_settings.py) and [`repos.yml`](repos.yml) | Checks or applies merge settings, rulesets, secret scanning and Dependabot settings |
+| [`scripts/repo_settings.py`](scripts/repo_settings.py) and [`repos.yml`](repos.yml) | Checks or applies merge settings (one merge method per repo, squash by default), rulesets, secret scanning and Dependabot settings |
 | [`templates/`](templates) | The `ci.yml` and `release.yml` a repo copies |
 | [`tests/fixture-pkg`](tests/fixture-pkg) | Tiny package the self-test runs everything against |
 

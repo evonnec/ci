@@ -8,6 +8,9 @@
 #   protect_tags: tag patterns only an admin may move or delete
 #   renovate_preset: true if Renovate covers security updates without the preset
 #   branch_ruleset: false to skip the main-branch ruleset (repos edited in the browser)
+#   merge_method: the one merge method the repo allows: squash (default), merge
+#     or rebase. Use merge for stacked PRs: after a squash or rebase, the next
+#     PR in the stack still carries the old commits and shows them again.
 #
 # Rulesets apply to public repos only: on the current plan, private repos
 # can't have them.
@@ -31,7 +34,7 @@ repos:
   # Python libraries and CLIs
   applicant_employee_match: {}
   balance-the-loan-books: {}
-  book-analyzer: {}
+  book-analyzer: {merge_method: merge}  # stacked PRs
   child_mortality: {}
   drug_effects_for_conditions: {}
   drug_formulary_tiers: {}

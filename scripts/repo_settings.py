@@ -43,10 +43,14 @@ TAG_RULESET = "release tags (managed by evonnec/ci)"
 ADMIN_ROLE_ID = 5  # the built-in repository admin role
 GITHUB_ACTIONS_APP_ID = 15368  # status checks must come from GitHub Actions
 
+# Each repo allows one merge method: squash unless repos.yml says otherwise.
+MERGE_METHODS = {
+    "squash": "allow_squash_merge",
+    "merge": "allow_merge_commit",
+    "rebase": "allow_rebase_merge",
+}
+DEFAULT_MERGE_METHOD = "squash"
 MERGE_SETTINGS = {
-    "allow_squash_merge": True,
-    "allow_merge_commit": False,
-    "allow_rebase_merge": False,
     "delete_branch_on_merge": True,
     "allow_auto_merge": True,
 }
@@ -97,6 +101,7 @@ class Repo:
     required_checks: list[str]
     protect_tags: list[str]
     branch_ruleset: bool
+    merge_method: str = DEFAULT_MERGE_METHOD
     drift: list[str] = field(default_factory=list)
 
 
@@ -123,11 +128,17 @@ def load_repo(full_name: str, overrides: dict[str, Any], migrating: bool) -> Rep
         required_checks=checks,
         protect_tags=list(overrides.get("protect_tags", [])),
         branch_ruleset=overrides.get("branch_ruleset", True),
+        merge_method=overrides.get("merge_method", DEFAULT_MERGE_METHOD),
     )
 
 
+def merge_settings(method: str) -> dict[str, bool]:
+    """The repo settings that allow only `method`, plus the shared ones."""
+    return {setting: m == method for m, setting in MERGE_METHODS.items()} | MERGE_SETTINGS
+
+
 def sync_merge_settings(repo: Repo, info: dict[str, Any], apply: bool) -> None:
-    wrong = {k: v for k, v in MERGE_SETTINGS.items() if info.get(k) != v}
+    wrong = {k: v for k, v in merge_settings(repo.merge_method).items() if info.get(k) != v}
     if wrong:
         repo.drift.append(f"merge settings {sorted(wrong)}")
         if apply:
@@ -295,6 +306,13 @@ def main(argv: list[str] | None = None) -> int:
     unknown = [r for r in [*args.repos, *args.migrating] if r not in entries]
     if unknown:
         parser.error(f"not in {args.config.name}: {', '.join(unknown)}")
+    bad = [
+        f"{r}: {e['merge_method']!r}"
+        for r, e in entries.items()
+        if e.get("merge_method", DEFAULT_MERGE_METHOD) not in MERGE_METHODS
+    ]
+    if bad:
+        parser.error(f"merge_method must be one of {', '.join(MERGE_METHODS)}: {'; '.join(bad)}")
     names = args.repos or list(entries)
 
     drifted = errors = 0
