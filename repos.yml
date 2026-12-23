@@ -5,7 +5,7 @@
 #   required_checks: replaces the derived list of required checks
 #   extra_required_checks: added to "ci / ci-ok" once the repo is migrated,
 #     for jobs a repo runs itself (services, Terraform, Docker)
-#   protect_tags: tag patterns only an admin may move or delete
+#   protect_tags: tag patterns only an admin may create, move or delete
 #   renovate_preset: true if Renovate covers security updates without the preset
 #   branch_ruleset: false to skip the main-branch ruleset (repos edited in the browser)
 #   merge_method: the one merge method the repo allows: squash (default), merge
@@ -35,7 +35,8 @@ repos:
   applicant_employee_match: {}
   balance-the-loan-books: {}
   book-analyzer: {merge_method: merge}  # stacked PRs
-  child_mortality: {}
+  child_mortality:
+    protect_tags: ["refs/tags/v*"]  # pushing one starts a release
   drug_effects_for_conditions: {}
   drug_formulary_tiers: {}
   ethereum_transfers: {}
