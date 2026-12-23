@@ -50,7 +50,7 @@ Every job uses `shell: bash`, including on Windows. The jobs are `Lock`, `Lint`,
 
 ## Releasing this repo
 
-1. Merge to `main` with `Self-test` green, then wait for `self-test-ok` on `main`. macOS tests run in the separate `ci-macos` job, on `main` and manual runs only, because macOS runners can queue for half an hour or more. `self-test-ok` doesn't wait for them, so a release can go ahead while they're queued; if they've finished, check that they passed.
+1. Merge to `main` with `Self-test` green, then wait for `self-test-ok` on `main`. `Self-test` tests on Ubuntu and Windows only. To test macOS too, run the `macOS (optional)` workflow by hand from the Actions tab. Nothing waits for it, because macOS runners can queue for half an hour or more.
 2. Tag the release and move the major tag:
    ```sh
    git tag v1.2.0 && git push origin v1.2.0

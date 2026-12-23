@@ -1,0 +1,25 @@
+name: macOS (optional)
+
+# Runs the self-test's CI on macOS, only when started by hand from the Actions
+# tab. macOS runners can queue for half an hour or more, so nothing runs this
+# automatically and no check or release waits for it.
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  ci:
+    uses: ./.github/workflows/python-ci.yml
+    with:
+      working-directory: tests/fixture-pkg
+      python-versions: '["3.14", "3.15"]'
+      test-os: '["macos-latest"]'
+      pytest-args: --cov=fixture_pkg
+      coverage-fail-under: "100"
