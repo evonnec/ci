@@ -132,13 +132,19 @@ def load_repo(full_name: str, overrides: dict[str, Any], migrating: bool) -> Rep
     )
 
 
-def merge_settings(method: str) -> dict[str, bool]:
+def merge_settings(method: str, public: bool) -> dict[str, bool]:
     """The repo settings that allow only `method`, plus the shared ones."""
-    return {setting: m == method for m, setting in MERGE_METHODS.items()} | MERGE_SETTINGS
+    settings = {setting: m == method for m, setting in MERGE_METHODS.items()} | MERGE_SETTINGS
+    if not public:
+        # auto-merge on private repos needs a paid plan: GitHub accepts the
+        # setting and leaves it off, so asking for it is drift that never clears
+        del settings["allow_auto_merge"]
+    return settings
 
 
 def sync_merge_settings(repo: Repo, info: dict[str, Any], apply: bool) -> None:
-    wrong = {k: v for k, v in merge_settings(repo.merge_method).items() if info.get(k) != v}
+    wanted = merge_settings(repo.merge_method, repo.public)
+    wrong = {k: v for k, v in wanted.items() if info.get(k) != v}
     if wrong:
         repo.drift.append(f"merge settings {sorted(wrong)}")
         if apply:

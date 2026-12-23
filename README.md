@@ -8,7 +8,7 @@ Shared CI, Renovate config and repository settings for the evonnec repos. A bump
 | [`.github/workflows/python-release.yml`](.github/workflows/python-release.yml) | Reusable release: tag checks, build, smoke test, GitHub Release |
 | [`actions/setup`](actions/setup/action.yml) | Composite action for a repo's own jobs: install uv, cache, `uv sync --locked` |
 | [`renovate/default.json`](renovate/default.json) | Shared Renovate preset |
-| [`scripts/repo_settings.py`](scripts/repo_settings.py) and [`repos.yml`](repos.yml) | Checks or applies merge settings (one merge method per repo, squash by default), rulesets, secret scanning and Dependabot settings |
+| [`scripts/repo_settings.py`](scripts/repo_settings.py) and [`repos.yml`](repos.yml) | Checks or applies merge settings (one merge method per repo, squash by default; auto-merge on public repos only), rulesets, secret scanning and Dependabot settings |
 | [`templates/`](templates) | The `ci.yml` and `release.yml` a repo copies |
 | [`tests/fixture-pkg`](tests/fixture-pkg) | Tiny package the self-test runs everything against |
 
@@ -50,7 +50,7 @@ Every job uses `shell: bash`, including on Windows. The jobs are `Lock`, `Lint`,
 
 ## Releasing this repo
 
-1. Merge to `main` with `Self-test` green.
+1. Merge to `main` with `Self-test` green, then wait for the `Self-test` run on `main` to pass. Pull requests skip macOS, because its runners can queue for many minutes; the run on `main` tests it.
 2. Tag the release and move the major tag:
    ```sh
    git tag v1.2.0 && git push origin v1.2.0
