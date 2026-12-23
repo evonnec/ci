@@ -46,7 +46,7 @@ All are optional.
 | `extra-command` | | shell run once on Ubuntu after `uv sync`, e.g. an end-to-end demo |
 | `timeout-minutes` | `15` | per job |
 
-Every job uses `shell: bash`, including on Windows. The jobs are `Lock`, `Lint`, `Format`, `Type check`, `Test (<os>, <python>)`, `Extra checks`, `Build` and `ci-ok`. `ci-ok` fails if any job failed or was cancelled; an optional job that was skipped is fine. Require only `ci / ci-ok` in rulesets. Add a repo's own jobs (services, Terraform, Docker) as `extra_required_checks` in `repos.yml`.
+Every job uses `shell: bash`, including on Windows. The jobs are `Lock`, `Lint`, `Format`, `Type check`, `Test (<os>, <python>)`, `Extra checks`, `Build` and `ci-ok`. `ci-ok` passes only if `Lock`, `Lint`, `Format`, `Type check` and every `Test` job passed, and `Extra checks` and `Build` passed or were skipped because their input turned them off. A job with no result fails it too. Require only `ci / ci-ok` in rulesets. Add a repo's own jobs (services, Terraform, Docker) as `extra_required_checks` in `repos.yml`.
 
 ## Releasing this repo
 
