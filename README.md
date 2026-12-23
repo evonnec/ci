@@ -56,7 +56,7 @@ Every job uses `shell: bash`, including on Windows. The jobs are `Lock`, `Lint`,
    git tag v1.2.0 && git push origin v1.2.0
    git tag -f v1 v1.2.0 && git push -f origin v1
    ```
-   Only a repo admin can move `v*` tags (ruleset "release tags").
+   Only a repo admin can create, move or delete `v*` tags (ruleset "release tags").
 3. A breaking change to an input or job name is `v2`. Callers move to it through a Renovate PR.
 
 Third-party actions here are pinned to commit SHAs, and Renovate updates them, along with the uv version, in this repo only. Callers follow `@v1`. That's safe because this repo, its branch ruleset and its tag ruleset belong to the same owner as the callers, and `Self-test` must pass before a tag moves.

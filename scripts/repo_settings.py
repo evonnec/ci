@@ -232,9 +232,9 @@ def tag_ruleset(patterns: list[str]) -> dict[str, Any]:
         "target": "tag",
         "enforcement": "active",
         "conditions": {"ref_name": {"include": patterns, "exclude": []}},
-        # only an admin can move or delete a release tag (moving v1 is a release)
+        # only an admin can create, move or delete a release tag: pushing or moving one is a release
         "bypass_actors": [{"actor_id": ADMIN_ROLE_ID, "actor_type": "RepositoryRole", "bypass_mode": "always"}],
-        "rules": [{"type": "deletion"}, {"type": "update"}, {"type": "non_fast_forward"}],
+        "rules": [{"type": "creation"}, {"type": "deletion"}, {"type": "update"}, {"type": "non_fast_forward"}],
     }
 
 
